@@ -3,7 +3,9 @@ package api.aviation.airport.service;
 import api.aviation.airport.api.AirportDetailsResponse;
 import api.aviation.airport.gateway.AirportGateway;
 import api.aviation.airport.gateway.AirportResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AirportService {
@@ -15,7 +17,8 @@ public class AirportService {
     }
 
     public AirportDetailsResponse findByIcao(String icao) {
-        AirportResponse airport = airportGateway.findByIcao(icao).orElseThrow();
+        AirportResponse airport = airportGateway.findByIcao(icao)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Airport not found"));
         return new AirportDetailsResponse(
                 airport.icao(),
                 airport.iata(),
