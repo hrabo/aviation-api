@@ -78,6 +78,19 @@ Retry-After: 17
 
 The provider may omit `Retry-After`; when present, the service forwards it only if it contains valid delay seconds or an HTTP date.
 
+#### Possible improvement: consistent error responses
+
+Introduce one documented JSON error response for `400`, `404`, `502`, and `503`, for example:
+
+```json
+{
+  "code": "UPSTREAM_UNAVAILABLE",
+  "message": "Airport data is temporarily unavailable"
+}
+```
+
+Give each error condition a stable code and a safe message. Keep provider response bodies and internal exception details out of the response. This format is a proposal; the current service does not return it consistently.
+
 ## Resilience and configuration
 
 The provider endpoint uses `airport.provider.base-url` (default `https://aviationweather.gov`) and `airport.provider.path` (default `/api/data/airport`). Configure them only with a trusted endpoint. Spring `RestClient` uses a 2 second connect timeout and a 1 second read timeout, configured with `spring.http.clients.connect-timeout` and `spring.http.clients.read-timeout`.
@@ -121,6 +134,9 @@ One circuit breaker covers each complete provider lookup, including its retries.
 
 There is no data fallback. If the provider is unavailable and the lookup cannot be completed, the service returns an error rather than inventing airport details. A possible future fallback is a bounded cache of previously validated airport responses, with a short freshness limit. Only complete records should be served from that cache; a request ICAO alone is not enough to build the documented response.
 
+
+### Outbound RateLimit
+
 The service has no outbound rate limiter, so it cannot guarantee compliance with the provider's request limit. Lookup results are not cached. `GET /actuator/health` is exposed for service health checks.
 
 ## Test and package
@@ -136,4 +152,5 @@ Tests include service unit tests, gateway tests with stubbed provider HTTP respo
 
 ## AI Generated
 
-I used AI generated code for Tests, for Spring configurations and to review my changes and grill me with questions. 
+I used AI generated code for Tests, for Spring configurations, for the complex gateway exception handling
+and to review my changes and grill me with questions. I've implemented the answers for the grill me.
