@@ -86,7 +86,7 @@ class AviationAirportGatewayCircuitBreakerTests {
         provider.verify();
     }
     private static RetryTemplate retryTemplate() {
-        return new ProviderRetryConfig().providerRetryTemplate(2, Duration.ofMillis(200),
-                Duration.ofMillis(100), 2, Duration.ofSeconds(1), Duration.ofSeconds(6));
+        return new ProviderRetryConfig().providerRetryTemplate(new ProviderRetryConfig.RetrySettings(
+                2, Duration.ofMillis(200), Duration.ofMillis(100), 2, Duration.ofSeconds(1), Duration.ofSeconds(6)));
     }
 }
