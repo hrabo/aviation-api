@@ -152,5 +152,5 @@ Tests include service unit tests, gateway tests with stubbed provider HTTP respo
 
 ## AI Generated
 
-I used AI generated code for Tests, for Spring configurations, for the complex gateway exception handling
+I used AI generated code for Tests, for Spring configurations, for the complex gateway exception handling for the README
 and to review my changes and grill me with questions. I've implemented the answers for the grill me.
