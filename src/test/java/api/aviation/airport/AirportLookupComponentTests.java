@@ -21,8 +21,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -205,6 +206,52 @@ class AirportLookupComponentTests {
                 .andReturn();
 
         mockMvc.perform(asyncDispatch(request)).andExpect(status().isBadGateway());
+        provider.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"17", "Wed, 21 Oct 2015 07:28:00 GMT"})
+    void returnsServiceUnavailableAndRetryAfterWhenProviderThrottles(String retryAfter) throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", retryAfter));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", retryAfter));
+        provider.verify();
+    }
+
+    @Test
+    void omitsRetryAfterWhenProviderDoesNotSupplyIt() throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().doesNotExist("Retry-After"));
+        provider.verify();
+    }
+
+    @Test
+    void omitsInvalidRetryAfterFromProvider() throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "soon"));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().doesNotExist("Retry-After"));
         provider.verify();
     }
 }
