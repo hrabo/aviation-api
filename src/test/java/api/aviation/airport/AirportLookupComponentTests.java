@@ -14,12 +14,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -131,6 +134,43 @@ class AirportLookupComponentTests {
                 .andExpect(jsonPath("$.icao").value("KMCI"))
                 .andExpect(jsonPath("$.iata").value(nullValue()))
                 .andExpect(jsonPath("$.location").value(nullValue()));
+
+        provider.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"name\":\"KANSAS CITY INTL\"}",
+            "{\"icaoId\":\"KORD\",\"name\":\"KANSAS CITY INTL\"}",
+            "{\"icaoId\":\"KMCI\",\"name\":\"   \"}"
+    })
+    void rejectsProviderAirportWithoutMatchingIcaoAndName(String airport) throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withSuccess("[" + airport + "]", MediaType.APPLICATION_JSON));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isBadGateway())
+                .andExpect(content().string(not(containsString("KANSAS CITY INTL"))));
+
+        provider.verify();
+    }
+
+    @Test
+    void rejectsMalformedProviderJsonWithoutLeakingIt() throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withSuccess("[{bad-secret]", MediaType.APPLICATION_JSON));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isBadGateway())
+                .andExpect(content().string(not(containsString("bad-secret"))));
 
         provider.verify();
     }
