@@ -3,6 +3,7 @@ package api.aviation.airport.gateway;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.retry.RetryTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -29,7 +30,7 @@ class AviationAirportGatewayCircuitBreakerTests {
         MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
         CircuitBreaker breaker = new ProviderCircuitBreakerConfig()
                 .providerCircuitBreaker(10, 5, 50, Duration.ofSeconds(30), 2);
-        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker);
+        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), "https://aviationweather.gov");
 
         for (int attempt = 0; attempt < 5; attempt++) {
             provider.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
@@ -57,7 +58,7 @@ class AviationAirportGatewayCircuitBreakerTests {
         MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
         CircuitBreaker breaker = new ProviderCircuitBreakerConfig()
                 .providerCircuitBreaker(10, 1, 50, Duration.ofSeconds(30), 2);
-        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker);
+        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), "https://aviationweather.gov");
         for (int attempt = 0; attempt < 3; attempt++) {
             provider.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         }
@@ -75,7 +76,7 @@ class AviationAirportGatewayCircuitBreakerTests {
         MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
         CircuitBreaker breaker = new ProviderCircuitBreakerConfig()
                 .providerCircuitBreaker(10, 1, 50, Duration.ofSeconds(30), 2);
-        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker);
+        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), "https://aviationweather.gov");
         provider.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
 
         assertThrows(RestClientResponseException.class, () -> gateway.findByIcao("KMCI"));
@@ -83,5 +84,9 @@ class AviationAirportGatewayCircuitBreakerTests {
         assertEquals(0, breaker.getMetrics().getNumberOfFailedCalls());
         assertEquals(CircuitBreaker.State.CLOSED, breaker.getState());
         provider.verify();
+    }
+    private static RetryTemplate retryTemplate() {
+        return new ProviderRetryConfig().providerRetryTemplate(2, Duration.ofMillis(200),
+                Duration.ofMillis(100), 2, Duration.ofSeconds(1), Duration.ofSeconds(6));
     }
 }

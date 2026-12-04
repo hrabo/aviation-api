@@ -1,5 +1,6 @@
 package api.aviation.airport.api;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -35,7 +36,7 @@ class AirportAsyncConfig {
                                            @Value("${airport.lookup.async-timeout:6s}") Duration asyncTimeout) {
         return new WebMvcConfigurer() {
             @Override
-            public void configureAsyncSupport(AsyncSupportConfigurer configurer) {
+            public void configureAsyncSupport(@NonNull AsyncSupportConfigurer configurer) {
                 configurer.setTaskExecutor(executor);
                 configurer.setDefaultTimeout(asyncTimeout.toMillis());
             }
