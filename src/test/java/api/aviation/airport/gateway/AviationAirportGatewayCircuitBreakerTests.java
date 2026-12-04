@@ -25,12 +25,26 @@ class AviationAirportGatewayCircuitBreakerTests {
     private static final String URL = "https://aviationweather.gov/api/data/airport?ids=KMCI&format=json";
 
     @Test
+    void usesConfiguredProviderUrlAndPath() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
+        AviationAirportGateway gateway = new AviationAirportGateway(builder,
+                CircuitBreaker.ofDefaults("aviationWeather"), retryTemplate(),
+                new AviationAirportProperties("https://example.test", "/custom/airports"));
+        provider.expect(requestTo("https://example.test/custom/airports?ids=KMCI&format=json"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertTrue(gateway.findByIcao("KMCI").isEmpty());
+        provider.verify();
+    }
+
+    @Test
     void throttledLookupsOpenCircuitAndTwoTrialsCloseIt() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
         CircuitBreaker breaker = new ProviderCircuitBreakerConfig()
                 .providerCircuitBreaker(10, 5, 50, Duration.ofSeconds(30), 2);
-        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), "https://aviationweather.gov");
+        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), defaultProperties());
 
         for (int attempt = 0; attempt < 5; attempt++) {
             provider.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
@@ -58,7 +72,7 @@ class AviationAirportGatewayCircuitBreakerTests {
         MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
         CircuitBreaker breaker = new ProviderCircuitBreakerConfig()
                 .providerCircuitBreaker(10, 1, 50, Duration.ofSeconds(30), 2);
-        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), "https://aviationweather.gov");
+        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), defaultProperties());
         for (int attempt = 0; attempt < 3; attempt++) {
             provider.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         }
@@ -76,7 +90,7 @@ class AviationAirportGatewayCircuitBreakerTests {
         MockRestServiceServer provider = MockRestServiceServer.bindTo(builder).build();
         CircuitBreaker breaker = new ProviderCircuitBreakerConfig()
                 .providerCircuitBreaker(10, 1, 50, Duration.ofSeconds(30), 2);
-        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), "https://aviationweather.gov");
+        AviationAirportGateway gateway = new AviationAirportGateway(builder, breaker, retryTemplate(), defaultProperties());
         provider.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
 
         assertThrows(RestClientResponseException.class, () -> gateway.findByIcao("KMCI"));
@@ -88,5 +102,9 @@ class AviationAirportGatewayCircuitBreakerTests {
     private static RetryTemplate retryTemplate() {
         return new ProviderRetryConfig().providerRetryTemplate(new ProviderRetryConfig.RetrySettings(
                 2, Duration.ofMillis(200), Duration.ofMillis(100), 2, Duration.ofSeconds(1), Duration.ofSeconds(6)));
+    }
+
+    private static AviationAirportProperties defaultProperties() {
+        return new AviationAirportProperties("https://aviationweather.gov", "/api/data/airport");
     }
 }

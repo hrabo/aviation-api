@@ -1,7 +1,6 @@
 package api.aviation.airport.gateway;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
@@ -17,14 +16,16 @@ public class AviationAirportGateway implements AirportGateway {
     private final RestClient restClient;
     private final CircuitBreaker circuitBreaker;
     private final RetryTemplate retryTemplate;
+    private final String airportPath;
 
     public AviationAirportGateway(RestClient.Builder builder, CircuitBreaker circuitBreaker, RetryTemplate retryTemplate,
-                                  @Value("${airport.provider.base-url:https://aviationweather.gov}") String baseUrl) {
+                                  AviationAirportProperties properties) {
         this.restClient = builder
-                .baseUrl(baseUrl)
+                .baseUrl(properties.baseUrl())
                 .build();
         this.circuitBreaker = circuitBreaker;
         this.retryTemplate = retryTemplate;
+        this.airportPath = properties.path();
     }
 
     @Override
@@ -52,7 +53,7 @@ public class AviationAirportGateway implements AirportGateway {
     private WeatherAirport[] getAirports(String icao) {
         try {
             return restClient.get()
-                    .uri(uri -> uri.path("/api/data/airport")
+                    .uri(uri -> uri.path(airportPath)
                             .queryParam("ids", icao)
                             .queryParam("format", "json")
                             .build())
