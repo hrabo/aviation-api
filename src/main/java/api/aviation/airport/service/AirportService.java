@@ -19,11 +19,18 @@ public class AirportService {
     public AirportDetailsResponse findByIcao(String icao) {
         AirportResponse airport = airportGateway.findByIcao(icao)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Airport not found"));
+        AirportDetailsResponse.Location location = isLocationValid(airport)
+                ? new AirportDetailsResponse.Location(airport.latitude(), airport.longitude())
+                : null;
         return new AirportDetailsResponse(
                 airport.icao(),
                 airport.iata(),
                 airport.name(),
-                new AirportDetailsResponse.Location(airport.latitude(), airport.longitude())
+                location
         );
+    }
+
+    private static boolean isLocationValid(AirportResponse airport) {
+        return airport.latitude() != null && airport.longitude() != null;
     }
 }

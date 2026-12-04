@@ -33,11 +33,11 @@ public class AviationAirportGateway implements AirportGateway {
                 airport.icaoId(),
                 airport.iataId(),
                 airport.name(),
-                Double.parseDouble(airport.lat()),
-                Double.parseDouble(airport.lon())
+                airport.lat(),
+                airport.lon()
         ));
     }
 
-    public record WeatherAirport(String icaoId, String iataId, String name, String lat, String lon) {
+    public record WeatherAirport(String icaoId, String iataId, String name, Double lat, Double lon) {
     }
 }

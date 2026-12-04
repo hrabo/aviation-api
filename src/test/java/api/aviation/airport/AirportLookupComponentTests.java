@@ -13,6 +13,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -38,7 +39,7 @@ class AirportLookupComponentTests {
         provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
                 .andRespond(withSuccess("""
                         [{"icaoId":"KMCI","iataId":"MCI","name":"KANSAS CITY INTL",
-                          "lat":"39.2976","lon":"-94.7139"}]
+                          "lat":39.2976,"lon":-94.7139}]
                         """, MediaType.APPLICATION_JSON));
 
         MvcResult request = mockMvc.perform(get("/airports/KMCI"))
@@ -70,7 +71,7 @@ class AirportLookupComponentTests {
         provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
                 .andRespond(withSuccess("""
                         [{"icaoId":"KMCI","iataId":"MCI","name":"KANSAS CITY INTL",
-                          "lat":"39.2976","lon":"-94.7139"}]
+                          "lat":39.2976,"lon":-94.7139}]
                         """, MediaType.APPLICATION_JSON));
 
         MvcResult request = mockMvc.perform(get("/airports/kmci"))
@@ -110,6 +111,26 @@ class AirportLookupComponentTests {
 
         mockMvc.perform(asyncDispatch(request))
                 .andExpect(status().isNotFound());
+
+        provider.verify();
+    }
+
+    @Test
+    void returnsNullIataAndLocationWhenProviderOmitsThem() throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withSuccess("""
+                        [{"icaoId":"KMCI","name":"KANSAS CITY INTL","lon":-94.7139}]
+                        """, MediaType.APPLICATION_JSON));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.icao").value("KMCI"))
+                .andExpect(jsonPath("$.iata").value(nullValue()))
+                .andExpect(jsonPath("$.location").value(nullValue()));
 
         provider.verify();
     }
