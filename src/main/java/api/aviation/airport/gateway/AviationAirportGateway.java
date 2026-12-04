@@ -1,7 +1,7 @@
 package api.aviation.airport.gateway;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
-import org.springframework.core.retry.RetryPolicy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -9,7 +9,6 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.time.Duration;
 import java.util.Optional;
 
 @Component
@@ -17,13 +16,15 @@ public class AviationAirportGateway implements AirportGateway {
 
     private final RestClient restClient;
     private final CircuitBreaker circuitBreaker;
-    private final RetryTemplate retryTemplate = new RetryTemplate(createRetryPolicy());
+    private final RetryTemplate retryTemplate;
 
-    public AviationAirportGateway(RestClient.Builder builder, CircuitBreaker circuitBreaker) {
+    public AviationAirportGateway(RestClient.Builder builder, CircuitBreaker circuitBreaker, RetryTemplate retryTemplate,
+                                  @Value("${airport.provider.base-url:https://aviationweather.gov}") String baseUrl) {
         this.restClient = builder
-                .baseUrl("https://aviationweather.gov")
+                .baseUrl(baseUrl)
                 .build();
         this.circuitBreaker = circuitBreaker;
+        this.retryTemplate = retryTemplate;
     }
 
     @Override
@@ -63,18 +64,6 @@ public class AviationAirportGateway implements AirportGateway {
             }
             throw exception;
         }
-    }
-
-    private static RetryPolicy createRetryPolicy() {
-        return RetryPolicy.builder()
-                .includes(ResourceAccessException.class, RetryableProviderException.class)
-                .maxRetries(2)
-                .delay(Duration.ofMillis(200))
-                .jitter(Duration.ofMillis(100))
-                .multiplier(2)
-                .maxDelay(Duration.ofSeconds(1))
-                .timeout(Duration.ofSeconds(6))
-                .build();
     }
 
     static class RetryableProviderException extends RestClientException {

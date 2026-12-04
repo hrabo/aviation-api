@@ -8,6 +8,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.web.servlet.config.annotation.AsyncSupportConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.time.Duration;
+
 @Configuration
 class AirportAsyncConfig {
 
@@ -29,12 +31,13 @@ class AirportAsyncConfig {
     }
 
     @Bean
-    WebMvcConfigurer airportAsyncConfigurer(@Qualifier("airportLookupExecutor") ThreadPoolTaskExecutor executor) {
+    WebMvcConfigurer airportAsyncConfigurer(@Qualifier("airportLookupExecutor") ThreadPoolTaskExecutor executor,
+                                           @Value("${airport.lookup.async-timeout:6s}") Duration asyncTimeout) {
         return new WebMvcConfigurer() {
             @Override
             public void configureAsyncSupport(AsyncSupportConfigurer configurer) {
                 configurer.setTaskExecutor(executor);
-                configurer.setDefaultTimeout(6000);
+                configurer.setDefaultTimeout(asyncTimeout.toMillis());
             }
         };
     }
