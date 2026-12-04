@@ -4,6 +4,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.util.ObjectUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -31,7 +32,7 @@ public class AviationAirportGateway implements AirportGateway {
         WeatherAirport[] airports = circuitBreaker.executeSupplier(
                 () -> retryTemplate.invoke(() -> getAirports(icao)));
 
-        if (airports == null || airports.length == 0) {
+        if (ObjectUtils.isEmpty(airports)) {
             return Optional.empty();
         }
 
