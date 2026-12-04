@@ -2,6 +2,7 @@ package api.aviation.airport.gateway;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.core.retry.RetryTemplate;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.client.RestClient;
@@ -22,6 +23,7 @@ public class AviationAirportGateway implements AirportGateway {
                                   AviationAirportProperties properties) {
         this.restClient = builder
                 .baseUrl(properties.baseUrl())
+                .defaultHeader(HttpHeaders.USER_AGENT, "aviation-api/1.0")
                 .build();
         this.circuitBreaker = circuitBreaker;
         this.retryTemplate = retryTemplate;
