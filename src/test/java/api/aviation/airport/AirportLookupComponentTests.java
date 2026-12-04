@@ -174,4 +174,37 @@ class AirportLookupComponentTests {
 
         provider.verify();
     }
+
+    @Test
+    void retriesProviderServerErrorsThenReturnsAirport() throws Exception {
+        String url = "https://aviationweather.gov/api/data/airport?ids=KMCI&format=json";
+        provider.expect(requestTo(url)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        provider.expect(requestTo(url)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        provider.expect(requestTo(url)).andRespond(withSuccess("""
+                [{"icaoId":"KMCI","iataId":"MCI","name":"KANSAS CITY INTL",
+                  "lat":39.2976,"lon":-94.7139}]
+                """, MediaType.APPLICATION_JSON));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.icao").value("KMCI"));
+        provider.verify();
+    }
+
+    @Test
+    void doesNotRetryProviderClientError() throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        MvcResult request = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request)).andExpect(status().isBadGateway());
+        provider.verify();
+    }
 }
