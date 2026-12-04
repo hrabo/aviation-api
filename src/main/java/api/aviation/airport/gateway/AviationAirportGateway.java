@@ -1,5 +1,6 @@
 package api.aviation.airport.gateway;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
@@ -15,17 +16,20 @@ import java.util.Optional;
 public class AviationAirportGateway implements AirportGateway {
 
     private final RestClient restClient;
+    private final CircuitBreaker circuitBreaker;
     private final RetryTemplate retryTemplate = new RetryTemplate(createRetryPolicy());
 
-    public AviationAirportGateway(RestClient.Builder builder) {
+    public AviationAirportGateway(RestClient.Builder builder, CircuitBreaker circuitBreaker) {
         this.restClient = builder
                 .baseUrl("https://aviationweather.gov")
                 .build();
+        this.circuitBreaker = circuitBreaker;
     }
 
     @Override
     public Optional<AirportResponse> findByIcao(String icao) {
-        WeatherAirport[] airports = retryTemplate.invoke(() -> getAirports(icao));
+        WeatherAirport[] airports = circuitBreaker.executeSupplier(
+                () -> retryTemplate.invoke(() -> getAirports(icao)));
 
         if (airports == null || airports.length == 0) {
             return Optional.empty();
@@ -73,7 +77,7 @@ public class AviationAirportGateway implements AirportGateway {
                 .build();
     }
 
-    private static class RetryableProviderException extends RestClientException {
+    static class RetryableProviderException extends RestClientException {
 
         private RetryableProviderException(Throwable cause) {
             super("Provider server error", cause);

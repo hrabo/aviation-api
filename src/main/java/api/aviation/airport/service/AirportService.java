@@ -3,6 +3,7 @@ package api.aviation.airport.service;
 import api.aviation.airport.api.AirportDetailsResponse;
 import api.aviation.airport.gateway.AirportGateway;
 import api.aviation.airport.gateway.AirportResponse;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,8 @@ public class AirportService {
         try {
             airport = airportGateway.findByIcao(icao)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Airport not found"));
+        } catch (CallNotPermittedException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Airport provider is temporarily unavailable");
         } catch (RestClientResponseException exception) {
             if (exception.getStatusCode().value() == 429) {
                 throw new ProviderThrottledException(validRetryAfter(exception.getResponseHeaders()));

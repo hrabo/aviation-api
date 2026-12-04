@@ -1,5 +1,7 @@
 package api.aviation.airport;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,6 +33,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @AutoConfigureMockRestServiceServer
 class AirportLookupComponentTests {
+
+    @Autowired
+    private CircuitBreaker circuitBreaker;
+
+    @BeforeEach
+    void resetCircuitBreaker() {
+        circuitBreaker.reset();
+    }
 
     @Autowired
     private MockMvc mockMvc;
