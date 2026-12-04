@@ -1,6 +1,8 @@
 package api.aviation.airport;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.restclient.test.autoconfigure.AutoConfigureMockRestServiceServer;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +50,34 @@ class AirportLookupComponentTests {
                 .andExpect(jsonPath("$.name").value("KANSAS CITY INTL"))
                 .andExpect(jsonPath("$.location.latitude").value(39.2976))
                 .andExpect(jsonPath("$.location.longitude").value(-94.7139));
+
+        provider.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"KMC", "KMCII", "K1CI", "ÄBCD"})
+    void rejectsInvalidIcaoWithoutCallingProvider(String icao) throws Exception {
+        mockMvc.perform(get("/airports/{icao}", icao))
+                .andExpect(status().isBadRequest());
+
+        provider.verify();
+    }
+
+    @Test
+    void normalizesLowercaseIcaoBeforeProviderLookup() throws Exception {
+        provider.expect(requestTo("https://aviationweather.gov/api/data/airport?ids=KMCI&format=json"))
+                .andRespond(withSuccess("""
+                        [{"icaoId":"KMCI","iataId":"MCI","name":"KANSAS CITY INTL",
+                          "lat":"39.2976","lon":"-94.7139"}]
+                        """, MediaType.APPLICATION_JSON));
+
+        MvcResult request = mockMvc.perform(get("/airports/kmci"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mockMvc.perform(asyncDispatch(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.icao").value("KMCI"));
 
         provider.verify();
     }
