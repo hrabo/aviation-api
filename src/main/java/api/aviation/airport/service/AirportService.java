@@ -32,12 +32,11 @@ public class AirportService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Airport not found"));
         } catch (CallNotPermittedException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Airport provider is temporarily unavailable");
-        } catch (RestClientResponseException exception) {
-            if (exception.getStatusCode().value() == 429) {
-                throw new ProviderThrottledException(validRetryAfter(exception.getResponseHeaders()));
-            }
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid airport provider response");
         } catch (RestClientException exception) {
+            if (exception instanceof RestClientResponseException response
+                    && response.getStatusCode().value() == 429) {
+                throw new ProviderThrottledException(validRetryAfter(response.getResponseHeaders()));
+            }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid airport provider response");
         }
         if (!icao.equals(airport.icao()) || airport.name() == null || airport.name().isBlank()) {
