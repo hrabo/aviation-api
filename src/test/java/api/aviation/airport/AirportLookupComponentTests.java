@@ -267,6 +267,28 @@ class AirportLookupComponentTests {
     }
 
     @Test
+    void exportsOpenCircuitAndRejectedLookup() throws Exception {
+        circuitBreaker.transitionToOpenState();
+        MvcResult lookup = mockMvc.perform(get("/airports/KMCI"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mockMvc.perform(asyncDispatch(lookup)).andExpect(status().isServiceUnavailable());
+
+        String metrics = mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(metrics.lines().anyMatch(line -> line.startsWith("resilience4j_circuitbreaker_state{")
+                && line.contains("name=\"aviationWeather\"")
+                && line.contains("state=\"open\"")
+                && line.matches(".* 1(?:\\.0)?")), "Expected an open Aviation Weather circuit");
+        assertTrue(metrics.lines().anyMatch(line -> line.startsWith("resilience4j_circuitbreaker_not_permitted_calls_total{")
+                && line.contains("name=\"aviationWeather\"")
+                && line.matches(".* 1(?:\\.0)?")), "Expected one rejected Aviation Weather lookup");
+        provider.verify();
+    }
+
+    @Test
     void exportsProviderFailureAndThrottleMetrics() throws Exception {
         String url = "https://aviationweather.gov/api/data/airport?ids=KMCI&format=json";
         for (int attempt = 0; attempt < 3; attempt++) {

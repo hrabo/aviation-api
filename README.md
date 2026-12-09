@@ -156,6 +156,13 @@ sum by (status) (rate(http_server_requests_seconds_count{uri="/airports/{icao}"}
 
 These show provider failures, throttling, outbound traffic, and client response rates. They help assess whether a cache is worth investigating, but do not measure repeated lookups or cache hit rate. If the provider base URL changes, update the `client_name` filter. Scrape each service instance and restrict access to `/actuator/prometheus` at the deployment network or proxy; this application does not authenticate that endpoint.
 
+Resilience4j exports the Aviation Weather circuit breaker to the same endpoint. The active state has a value of `1`. The rejection counter counts lookups blocked by the breaker before any provider request is made.
+
+```promql
+resilience4j_circuitbreaker_state{name="aviationWeather",state="open"}
+sum(increase(resilience4j_circuitbreaker_not_permitted_calls_total{name="aviationWeather"}[5m]))
+```
+
 ## Test and package
 
 ```shell
