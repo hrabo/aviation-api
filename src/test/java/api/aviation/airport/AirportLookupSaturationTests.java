@@ -43,6 +43,13 @@ class AirportLookupSaturationTests {
                 assertEquals(503, client.send(request("/airports/EGLL"), HttpResponse.BodyHandlers.ofString()).statusCode());
                 assertTrue(Duration.ofNanos(System.nanoTime() - startedAt).compareTo(Duration.ofSeconds(2)) < 0);
                 assertEquals(200, client.send(request("/actuator/health"), HttpResponse.BodyHandlers.ofString()).statusCode());
+
+                var scrape = client.send(request("/actuator/prometheus"), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, scrape.statusCode());
+                assertTrue(scrape.body().lines().anyMatch(line -> line.matches("airport_lookup_rejected_total 1(?:\\.0)?")),
+                        "Expected one rejected lookup");
+                assertTrue(scrape.body().contains("executor_active_threads{name=\"airportLookupExecutor\"} 1.0"),
+                        "Expected one busy lookup worker");
             } finally {
                 gateway.release.countDown();
             }

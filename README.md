@@ -163,6 +163,12 @@ resilience4j_circuitbreaker_state{name="aviationWeather",state="open"}
 sum(increase(resilience4j_circuitbreaker_not_permitted_calls_total{name="aviationWeather"}[5m]))
 ```
 
+For `airportLookupExecutor`, `executor_active_threads` shows busy workers, `executor_pool_max_threads` shows the worker limit, and `executor_queued_tasks` shows waiting lookups. The queue stays at zero with the default configuration. Use this query to count lookups rejected by the pool over the last five minutes.
+
+```promql
+sum(increase(airport_lookup_rejected_total[5m]))
+```
+
 ## Test and package
 
 ```shell
