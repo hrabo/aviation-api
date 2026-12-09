@@ -139,6 +139,36 @@ There is no data fallback. If the provider is unavailable and the lookup cannot 
 
 The service has no outbound rate limiter, so it cannot guarantee compliance with the provider's request limit. Lookup results are not cached. `GET /actuator/health` is exposed for service health checks.
 
+## Monitoring
+
+Prometheus can scrape `GET /actuator/prometheus` on the application port. Spring Boot records each outbound provider attempt, including retries, in `http_client_requests_seconds_count`. With the default provider URL, `client_name="aviationweather.gov"` identifies those calls. The `status` label distinguishes provider `500` and `429` responses. One failed lookup can produce several provider `500` responses because of retries.
+
+Spring Boot also records client requests in `http_server_requests_seconds_count`, grouped by response `status` and the route template `uri="/airports/{icao}"`. Timers also export duration sums. ICAO values are not metric labels, so the number of time series does not grow with the number of airports queried.
+
+Example PromQL queries for the default provider URL:
+
+```promql
+sum(increase(http_client_requests_seconds_count{client_name="aviationweather.gov",status="500"}[5m]))
+sum(increase(http_client_requests_seconds_count{client_name="aviationweather.gov",status="429"}[5m]))
+sum(rate(http_client_requests_seconds_count{client_name="aviationweather.gov"}[5m]))
+sum by (status) (rate(http_server_requests_seconds_count{uri="/airports/{icao}"}[5m]))
+```
+
+These show provider failures, throttling, outbound traffic, and client response rates. They help assess whether a cache is worth investigating, but do not measure repeated lookups or cache hit rate. If the provider base URL changes, update the `client_name` filter. Scrape each service instance and restrict access to `/actuator/prometheus` at the deployment network or proxy; this application does not authenticate that endpoint.
+
+Resilience4j exports the Aviation Weather circuit breaker to the same endpoint. The active state has a value of `1`. The rejection counter counts lookups blocked by the breaker before any provider request is made.
+
+```promql
+resilience4j_circuitbreaker_state{name="aviationWeather",state="open"}
+sum(increase(resilience4j_circuitbreaker_not_permitted_calls_total{name="aviationWeather"}[5m]))
+```
+
+For `airportLookupExecutor`, `executor_active_threads` shows busy workers, `executor_pool_max_threads` shows the worker limit, and `executor_queued_tasks` shows waiting lookups. The queue stays at zero with the default configuration. Use this query to count lookups rejected by the pool over the last five minutes.
+
+```promql
+sum(increase(airport_lookup_rejected_total[5m]))
+```
+
 ## Test and package
 
 ```shell
@@ -148,9 +178,15 @@ The service has no outbound rate limiter, so it cannot guarantee compliance with
 
 On Windows, use `mvnw.cmd test` and `mvnw.cmd package`.
 
-Tests include service unit tests, gateway tests with stubbed provider HTTP responses, and endpoint component tests. A local HTTP test also occupies the lookup worker to check fast overload rejection and health responsiveness. No test calls the live Aviation Weather service.
+The tests follow the unit, integration, and component testing levels described in [Testing Strategies in a Microservice Architecture](https://martinfowler.com/articles/microservice-testing/).
+
+Service unit tests check business logic in isolation. 
+
+Gateway integration tests check the HTTP request and the interaction of the gateway, retry policy, and circuit breaker using a stubbed provider. 
+
+Component tests exercise the application endpoint with stubbed provider responses; a local HTTP test checks fast overload rejection and health responsiveness. No test calls the live Aviation Weather service, so these tests do not verify its live API contract.
 
 ## AI Generated
 
-I used AI generated code for Tests, for Spring configurations, for the complex gateway exception handling
+I used AI generated code for Tests, for Spring configurations, for the complex gateway exception handling for the README
 and to review my changes and grill me with questions. I've implemented the answers for the grill me.
