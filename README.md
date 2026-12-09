@@ -139,6 +139,23 @@ There is no data fallback. If the provider is unavailable and the lookup cannot 
 
 The service has no outbound rate limiter, so it cannot guarantee compliance with the provider's request limit. Lookup results are not cached. `GET /actuator/health` is exposed for service health checks.
 
+## Monitoring
+
+Prometheus can scrape `GET /actuator/prometheus` on the application port. Spring Boot records each outbound provider attempt, including retries, in `http_client_requests_seconds_count`. With the default provider URL, `client_name="aviationweather.gov"` identifies those calls. The `status` label distinguishes provider `500` and `429` responses. One failed lookup can produce several provider `500` responses because of retries.
+
+Spring Boot also records client requests in `http_server_requests_seconds_count`, grouped by response `status` and the route template `uri="/airports/{icao}"`. Timers also export duration sums. ICAO values are not metric labels, so the number of time series does not grow with the number of airports queried.
+
+Example PromQL queries for the default provider URL:
+
+```promql
+sum(increase(http_client_requests_seconds_count{client_name="aviationweather.gov",status="500"}[5m]))
+sum(increase(http_client_requests_seconds_count{client_name="aviationweather.gov",status="429"}[5m]))
+sum(rate(http_client_requests_seconds_count{client_name="aviationweather.gov"}[5m]))
+sum by (status) (rate(http_server_requests_seconds_count{uri="/airports/{icao}"}[5m]))
+```
+
+These show provider failures, throttling, outbound traffic, and client response rates. They help assess whether a cache is worth investigating, but do not measure repeated lookups or cache hit rate. If the provider base URL changes, update the `client_name` filter. Scrape each service instance and restrict access to `/actuator/prometheus` at the deployment network or proxy; this application does not authenticate that endpoint.
+
 ## Test and package
 
 ```shell
