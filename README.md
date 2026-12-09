@@ -148,7 +148,13 @@ The service has no outbound rate limiter, so it cannot guarantee compliance with
 
 On Windows, use `mvnw.cmd test` and `mvnw.cmd package`.
 
-Tests include service unit tests, gateway tests with stubbed provider HTTP responses, and endpoint component tests. A local HTTP test also occupies the lookup worker to check fast overload rejection and health responsiveness. No test calls the live Aviation Weather service.
+The tests follow the unit, integration, and component testing levels described in [Testing Strategies in a Microservice Architecture](https://martinfowler.com/articles/microservice-testing/).
+
+Service unit tests check business logic in isolation. 
+
+Gateway integration tests check the HTTP request and the interaction of the gateway, retry policy, and circuit breaker using a stubbed provider. 
+
+Component tests exercise the application endpoint with stubbed provider responses; a local HTTP test checks fast overload rejection and health responsiveness. No test calls the live Aviation Weather service, so these tests do not verify its live API contract.
 
 ## AI Generated
 
